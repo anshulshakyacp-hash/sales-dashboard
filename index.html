@@ -1,141 +1,82 @@
-<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Daily Sales Summary</title>
-<meta name="claude:search" content="Dashboard that reads a dairy plant daily dispatch report (customer by product quantity matrix) and summarises sales by product SKU, category and customer. Upload the daily XLS file, search and sort products, enter rates to get product amounts. Similar to a pivot table sales report.">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<style>
-:root{--bg:#f6f7f9;--card:#fff;--ink:#1b2230;--mut:#667085;--line:#e4e7ec;--acc:#0b6bcb;--bar:#cfe3f8;--ok:#117a4d;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10141b;--card:#18202b;--ink:#e8ecf2;--mut:#98a2b3;--line:#2a3441;--acc:#6db3ff;--bar:#23405f;--ok:#4cc38a}}
-:root[data-theme="dark"]{--bg:#10141b;--card:#18202b;--ink:#e8ecf2;--mut:#98a2b3;--line:#2a3441;--acc:#6db3ff;--bar:#23405f;--ok:#4cc38a}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-.wrap{max-width:1200px;margin:0 auto;padding:16px}
-h1{font-size:20px;margin:0}.sub{color:var(--mut);margin:2px 0 14px}
-.drop{border:2px dashed var(--line);background:var(--card);border-radius:12px;padding:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
-.drop.on{border-color:var(--acc)}
-button,.btn{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer}
-@media (prefers-color-scheme:dark){button,.btn{color:#0b1320}}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
-.k{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
-.k b{display:block;font-size:20px;margin-top:2px}.k span{color:var(--mut);font-size:12px}
-.tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
-.tabs button{background:var(--card);color:var(--ink);border:1px solid var(--line)}
-.tabs button.a{background:var(--acc);color:#fff;border-color:var(--acc)}
-@media (prefers-color-scheme:dark){.tabs button.a{color:#0b1320}}
-.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
-.tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
-input,select,textarea{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit}
-.sc{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:720px}
-th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
-th{position:sticky;top:0;background:var(--card);cursor:pointer;color:var(--mut);font-weight:600;font-size:12px}
-th:first-child,td:first-child,td.l,th.l{text-align:left}td.l{white-space:normal}
-.r{width:90px;text-align:right}.bar{display:inline-block;height:8px;background:var(--bar);border-radius:4px;vertical-align:middle;margin-left:6px}
-.note{color:var(--mut);font-size:12px;margin:8px 0}.hide{display:none}
-tfoot td{font-weight:700;border-top:2px solid var(--line)}
-</style><script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script><script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script><script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script></head><body><div class="wrap">
-<h1 id="ttl">Daily Sales Summary</h1><div class="sub" id="sub"></div>
-<div class="drop" id="drop"><button onclick="f.click()">Upload daily report</button><input type="file" id="f" accept=".xls,.XLS,.html,.htm" class="hide"><span class="note" style="margin:0">or drop the .XLS file here. Everything is read in your browser; nothing is uploaded anywhere.</span></div>
-<div class="kpis" id="kpis"></div>
-<div class="tools" id="xp"><button class="dl" data-x="xlsx">⬇ Excel (this page)</button><button class="dl" data-x="pdf">⬇ PDF (this page)</button><button class="dl" data-x="xlsx-all">⬇ Excel (all 3 pages)</button><button class="dl" data-x="pdf-all">⬇ PDF (all 3 pages)</button><button data-x="share">Share</button><span class="note" id="ts" style="margin:0"></span></div>
-<div class="panel hide" id="sh" style="margin-bottom:10px"><textarea id="st" rows="9" style="width:100%"></textarea><div class="tools" style="margin:8px 0 0"><a class="btn" id="wa" target="_blank" rel="noopener" style="text-decoration:none">Send on WhatsApp</a><button data-x="copy">Copy</button><button data-x="native" id="nat">Share…</button></div></div>
-<div class="tabs"><button data-t="p" class="a">Products / SKU</button><button data-t="c">Categories</button><button data-t="u">Customers</button></div>
-<div class="panel" id="p"><div class="tools"><input id="q" placeholder="Search product…"><select id="cf"></select>
-<details><summary class="note" style="cursor:pointer;margin:0;padding:7px 0">Paste rates</summary><textarea id="pr" rows="4" cols="38" placeholder="Product name, rate (one per line)"></textarea><br><button onclick="pasteRates()">Apply rates</button></details></div>
-<div class="note">Quantities are pieces. Kg / Ltr / Crt is worked out from the pack size in the product name: grams to KG, ml to L, and milk (Full Cream, Toned, Tea/Coffee Special as 500 ml) to crates of 12 L. The report has no product-level rates, so enter a rate per unit to get the amount.</div>
-<div class="sc"><table id="pt"></table></div></div>
-<div class="panel hide" id="c"><div class="sc"><table id="ct"></table></div></div>
-<div class="panel hide" id="u"><div class="tools"><input id="uq" placeholder="Search customer…"></div><div class="sc"><table id="ut"></table></div></div>
-</div>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Sales Dashboard</title>
+<style>:root{color-scheme:light;--b:#f4f6f8;--c:#fff;--t:#17212b;--m:#667;--l:#dde2e8;--a:#1769aa}:root[data-theme=dark]{color-scheme:dark;--b:#11161c;--c:#1a222b;--t:#e8edf2;--m:#9aa6b2;--l:#2e3944;--a:#58a9e8}
+*{box-sizing:border-box}body{margin:0;background:var(--b);color:var(--t);font:14px system-ui,sans-serif}header{position:sticky;top:0;background:var(--c);border-bottom:1px solid var(--l);padding:8px 12px;z-index:2}nav{display:flex;flex-wrap:wrap;gap:4px}nav a{padding:6px 10px;border-radius:6px;color:var(--t);text-decoration:none}nav a.on{background:var(--a);color:#fff}main{padding:12px}
+.g{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin-bottom:10px}.c{background:var(--c);border:1px solid var(--l);border-radius:8px;padding:12px;margin-bottom:10px;min-width:0}b.k{display:block;font-size:21px}small,label{color:var(--m);font-size:12px}
+select,input,button{padding:6px;background:var(--c);color:var(--t);border:1px solid var(--l);border-radius:6px}label select,label input{display:block;width:100%}.s{overflow:auto;max-height:460px}table{border-collapse:collapse;width:100%;white-space:nowrap}td,th{padding:5px 8px;border-bottom:1px solid var(--l);text-align:right}td:first-child,th:first-child{text-align:left}th{position:sticky;top:0;background:var(--c);cursor:pointer}.ch{position:relative;height:320px}h2{font-size:15px;margin:0 0 8px}</style></head><body>
+<header><nav id="nav"></nav></header><main>
+<div class="c"><label>Attach sales file (.xlsb, .xlsx, .xls, .csv) <input type="file" id="up" accept=".xlsb,.xlsx,.xls,.csv"></label><div id="msg"></div></div>
+<div class="g" id="f"></div><div id="page"></div></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script>
-const SAMPLE={"title": "", "date": "", "products": [], "customers": []};
-const N=new Intl.NumberFormat('en-IN',{maximumFractionDigits:2}),I=new Intl.NumberFormat('en-IN',{maximumFractionDigits:0});
-const $=s=>document.querySelector(s);let D=SAMPLE,rates={},sort={p:['tot',-1],u:['val',-1]};
-try{rates=JSON.parse(localStorage.getItem('rates')||'{}')}catch(e){}
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const key=p=>p.cat+'|'+p.name;
-let names={};try{names=JSON.parse(localStorage.getItem('catnames')||'{}')}catch(e){}
-const DEF={MILK:'Milk',CHH:'Chhach (Buttermilk)',MD:'Meetha Dahi',PD:'Plain Dahi',LS:'Lassi & Shakes',GHEE:'Ghee',BUTTER:'Butter',FC:'Fresh Cream',PN:'Paneer',KY:'Khoya',Bakery:'Bakery',SMP:'Skimmed Milk Powder',Sweet:'Sweets',UTH:'UHT Milk'};
-const cn=c=>names[c]||DEF[c]||c;
-function fillCf(){const s=$('#cf').value,cats=[...new Set(D._P.map(p=>p.cat))];$('#cf').innerHTML='<option value="">All categories</option>'+cats.map(c=>`<option value="${esc(c)}">${esc(cn(c))}</option>`).join('');$('#cf').value=cats.includes(s)?s:''}
-function grid(table){const g=[];[...table.rows].forEach((tr,r)=>{g[r]=g[r]||[];let c=0;[...tr.cells].forEach(td=>{while(g[r][c]!==undefined)c++;const cs=+td.colSpan||1,rs=+td.rowSpan||1,t=td.textContent.replace(/\u00a0/g,' ').trim();for(let i=0;i<rs;i++)for(let j=0;j<cs;j++){g[r+i]=g[r+i]||[];g[r+i][c+j]=t}c+=cs})});return g}
-const num=v=>{const x=parseFloat(String(v||'').replace(/,/g,''));return isNaN(x)?0:x};
-function parse(txt){const doc=new DOMParser().parseFromString(txt,'text/html');
- let t=doc.querySelector('#datagrid');if(!t)t=[...doc.querySelectorAll('table')].sort((a,b)=>b.rows.length-a.rows.length)[0];
- if(!t)throw Error('No table found');const g=grid(t),n=g[0].length,H=4;
- const m=doc.body.textContent.match(/Report Of date\s*:\s*([\d\/]+)/i);
- const plant=[...doc.querySelectorAll('td')].map(x=>x.textContent.trim()).find(x=>/Plant|Ltd/i.test(x)&&x.length<90)||'';
- if(!/total value/i.test(g[0][n-1]||''))throw Error('This doesn’t look like the daily dispatch report layout');
- const cols=[],last=n-6,idx={};
- for(let c=4;c<last;c++){const k=g[0][c]+'|'+g[1][c];if(!(k in idx)){idx[k]=cols.length;cols.push({cat:g[0][c],name:g[1][c],uom:g[2][c],m:0,e:0,n:0,cu:[]})}}
- const cust=[];
- for(let r=H;r<g.length;r++){const row=g[r];if(!/^\d+$/.test(row[0]||''))continue;
-  for(let c=4;c<last;c++){const p=cols[idx[g[0][c]+'|'+g[1][c]]],v=num(row[c]);if(!v)continue;if(g[3][c]==='M')p.m+=v;else p.e+=v;p.cu.push(row[1])}
-  cust.push({name:row[1],crt:num(row[n-5]),non:num(row[n-3]),tax:num(row[n-2]),val:num(row[n-1])})}
- cols.forEach(p=>{p.n=new Set(p.cu).size;delete p.cu});
- return{title:plant,date:m?m[1]:'',products:cols,customers:cust}}
-function render(){const P=D.products.map(p=>({...p,cat:newCat(p),tot:p.m+p.e})).filter(p=>p.tot>0);P.forEach(p=>{p.cv=conv(p);p.cvv=p.cv?p.cv.v:0});D._P=P;
- $('#ttl').textContent='Daily Sales Summary'+(D.date?' – '+D.date:'');$('#sub').textContent=D.title||(D.products.length?'':'Upload a daily report (.XLS) to see the summary.');
- const sum=k=>D.customers.reduce((a,c)=>a+c[k],0);
- $('#kpis').innerHTML=[['Total sales value','₹ '+I.format(sum('val'))],['Taxable','₹ '+I.format(sum('tax'))],['Non-taxable','₹ '+I.format(sum('non'))],['Customers billed',D.customers.length],['SKUs sold',P.length+' of '+D.products.length],['Total crates (Jaali)',N.format(sum('crt'))]].map(x=>`<div class="k"><span>${x[0]}</span><b>${x[1]}</b></div>`).join('');
- fillCf();
- prod();cat();cus()}
-function hd(id,cols,s){return'<thead><tr>'+cols.map(([k,l,left])=>`<th class="${left?'l':''}" data-k="${k}" data-id="${id}">${l}${s[0]===k?(s[1]>0?' ▲':' ▼'):''}</th>`).join('')+'</tr></thead>'}
-const MILK=['MILK'];
-function newCat(p){const n=p.name;if(['FCM','TOND','CRM'].includes(p.cat))return'MILK';if(/KHOYA/i.test(n))return'KY';if(/SKIMMED MILK POWDER/i.test(n))return'SMP';if(/PEDA|LADDU|KAJUKATLI/i.test(n))return'Sweet';if(/FRESH CREAM/i.test(n))return'FC';return p.cat}
-function conv(p){const nm=/TEA COFFEE SPECIAL 485/i.test(p.name)?'500 ML':p.name;const m=nm.match(/(\d+(?:\.\d+)?)\s*(ML|LTR|KG|GM|G|L)\b/i);if(!m)return null;const s=+m[1];let u=m[2].toUpperCase();u={LTR:'L',GM:'G'}[u]||u;
- if(u==='ML'||u==='L'){const l=p.tot*s/(u==='ML'?1000:1);return MILK.includes(p.cat)?{v:l/12,u:'CRT',l}:{v:l,u:'L'}}
- return{v:p.tot*s/(u==='G'?1000:1),u:'KG'}}
-const cvTxt=p=>{const c=p.cv;return c?N.format(c.v)+' '+c.u+(c.l!=null?` <span class="note">(${N.format(c.l)} L)</span>`:''):'—'};
-function tsf(P){const T={};P.forEach(p=>{if(p.cv)T[p.cv.u]=(T[p.cv.u]||0)+p.cv.v});return['CRT','L','KG'].filter(u=>T[u]).map(u=>N.format(T[u])+' '+u).join('<br>')}
-let curTab='p',DL=null;
-try{claude.use('downloads').then(d=>{DL=d})}catch(e){}
-const r2=v=>Math.round(v*100)/100;
-const SEC={
- p(){const P=D._shown||D._P;return{name:'Products',title:'Product / SKU Summary',head:['Category','Product / SKU','Morning (pcs)','Evening (pcs)','Total qty (pcs)','Kg / Ltr / Crt','Unit','Customers','Rate','Amount'],rows:P.map(p=>{const a=amt(p);return[cn(p.cat),p.name,p.m,p.e,p.tot,p.cv?r2(p.cv.v):'',p.cv?p.cv.u:'',p.n,rates[key(p)]||'',a==null?'':r2(a)]})}},
- c(){const m={};D._P.forEach(p=>{const c=m[p.cat]=m[p.cat]||{cat:p.cat,sku:0,m:0,e:0,CRT:0,L:0,KG:0,a:0};c.sku++;c.m+=p.m;c.e+=p.e;if(p.cv)c[p.cv.u]+=p.cv.v;c.a+=amt(p)||0});
-  const A=Object.values(m).sort((a,b)=>(b.m+b.e)-(a.m+a.e));const T=A.reduce((t,c)=>({sku:t.sku+c.sku,m:t.m+c.m,e:t.e+c.e,CRT:t.CRT+c.CRT,L:t.L+c.L,KG:t.KG+c.KG,a:t.a+c.a}),{sku:0,m:0,e:0,CRT:0,L:0,KG:0,a:0});
-  const row=(n,c)=>[n,c.sku,c.m,c.e,c.m+c.e,c.CRT?r2(c.CRT):'',c.L?r2(c.L):'',c.KG?r2(c.KG):'',c.a?r2(c.a):''];
-  return{name:'Categories',title:'Category Summary',head:['Category','SKUs sold','Morning (pcs)','Evening (pcs)','Total qty (pcs)','Crates','Liters','Kg','Amount'],rows:[...A.map(c=>row(cn(c.cat),c)),row('TOTAL',T)]}},
- u(){const C=D._shownC||D.customers;const tv=D.customers.reduce((a,c)=>a+c.val,0)||1;const S=k=>C.reduce((a,c)=>a+c[k],0);
-  return{name:'Customers',title:'Customer-wise Sales',head:['Customer','Non-taxable','Taxable','Total value','% of total'],rows:[...C.map(c=>[c.name,c.non,c.tax,c.val,r2(c.val/tv*100)]),['TOTAL',S('non'),S('tax'),S('val'),r2(S('val')/tv*100)]]}}};
-function mkXlsx(keys){const wb=XLSX.utils.book_new();keys.forEach(k=>{const s=SEC[k]();const ws=XLSX.utils.aoa_to_sheet([[s.title+' - '+(D.date||'')],[D.title||''],[],s.head,...s.rows]);ws['!cols']=s.head.map(h=>({wch:h==='Product / SKU'?44:/^(Category|Customer)$/.test(h)?32:14}));XLSX.utils.book_append_sheet(wb,ws,s.name)});return XLSX.write(wb,{bookType:'xlsx',type:'array'})}
-function mkPdf(keys){const doc=new jspdf.jsPDF({orientation:'landscape',unit:'pt',format:'a4'});keys.forEach((k,i)=>{if(i)doc.addPage();const s=SEC[k]();doc.setFontSize(14);doc.text(s.title+' - '+(D.date||''),40,34);doc.setFontSize(9);doc.text(D.title||'',40,48);
-  doc.autoTable({head:[s.head],body:s.rows.map(r=>r.map(v=>typeof v==='number'?N.format(v):String(v))),startY:58,styles:{fontSize:8,cellPadding:3},headStyles:{fillColor:[31,58,95]},margin:{left:40,right:40},didParseCell:h=>{if(h.section==='body'&&/^[\d,.\-]+$/.test(String(h.cell.raw)))h.cell.styles.halign='right'}})});return doc.output('arraybuffer')}
-function say(t){const s=document.getElementById('ts');s.textContent=t;clearTimeout(say.t);say.t=setTimeout(()=>s.textContent='',5000)}
-async function dlSave(name,data){try{if(DL)await DL.save({filename:name,data});else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=name;document.body.appendChild(a);a.click();a.remove()}say('Saved: '+name)}catch(e){if(!e||e.code!=='declined')say('Could not save ('+((e&&(e.message||e.code))||'error')+')')}}
-function summary(){const S=k=>D.customers.reduce((a,c)=>a+c[k],0);const L=['Daily Sales Report - '+D.date,D.title||'','','Total sales: Rs. '+I.format(S('val')),'Taxable: Rs. '+I.format(S('tax')),'Non-taxable: Rs. '+I.format(S('non')),'Customers billed: '+D.customers.length+' | SKUs sold: '+D._P.length,''];
- const m={};D._P.forEach(p=>{const c=m[p.cat]=m[p.cat]||{CRT:0,L:0,KG:0,pcs:0};c.pcs+=p.tot;if(p.cv)c[p.cv.u]+=p.cv.v});
- Object.entries(m).sort((a,b)=>b[1].pcs-a[1].pcs).forEach(([k,c])=>L.push(cn(k)+': '+[c.CRT&&N.format(c.CRT)+' CRT',c.L&&N.format(c.L)+' L',c.KG&&N.format(c.KG)+' KG'].filter(Boolean).join(', ')));return L.join('\n')}
-function waLink(){document.getElementById('wa').href='https://wa.me/?text='+encodeURIComponent(document.getElementById('st').value)}
-document.addEventListener('input',e=>{if(e.target.id==='st')waLink()});
-document.addEventListener('click',async e=>{const b=e.target.closest('[data-x]');if(!b)return;if(!D.products.length)return say('Upload a daily report first.');const x=b.dataset.x,all=x.endsWith('-all'),keys=all?['p','c','u']:[curTab],dt=(D.date||'').replace(/\//g,'-');
- try{if(x.startsWith('xlsx')){if(!window.XLSX)return say('Excel library did not load, check your connection');await dlSave('DailySales_'+(all?'All_Pages':SEC[curTab]().name)+'_'+dt+'.xlsx',mkXlsx(keys))}
- else if(x.startsWith('pdf')){if(!window.jspdf)return say('PDF library did not load, check your connection');await dlSave('DailySales_'+(all?'All_Pages':SEC[curTab]().name)+'_'+dt+'.pdf',mkPdf(keys))}
- else if(x==='share'){const p=document.getElementById('sh');p.classList.toggle('hide');if(!p.classList.contains('hide')){document.getElementById('st').value=summary();waLink();document.getElementById('nat').classList.toggle('hide',!navigator.share)}}
- else if(x==='copy'){const t=document.getElementById('st');try{await navigator.clipboard.writeText(t.value)}catch(_){t.select();document.execCommand('copy')}say('Summary copied. Paste it in WhatsApp, email or SMS.')}
- else if(x==='native'){navigator.share({title:'Daily Sales '+D.date,text:document.getElementById('st').value}).catch(()=>{})}}catch(err){say('Export failed: '+err.message)}});
-function amt(p){const r=rates[key(p)];return r>0?r*p.tot:null}
-function prod(){const q=$('#q').value.toLowerCase(),cf=$('#cf').value;let P=D._P.filter(p=>(!cf||p.cat===cf)&&p.name.toLowerCase().includes(q));
- const[k,d]=sort.p;P.sort((a,b)=>{const x=k==='amt'?(amt(a)||0):a[k],y=k==='amt'?(amt(b)||0):b[k];return(typeof x==='string'?x.localeCompare(y):x-y)*d});
- D._shown=P;const mx=Math.max(1,...P.map(p=>p.tot));
- $('#pt').innerHTML=hd('p',[['name','Product / SKU',1],['cat','Cat.',1],['uom','Unit',1],['m','Morning'],['e','Evening'],['tot','Total qty (pcs)'],['cvv','Kg / Ltr / Crt'],['n','Customers'],['rate','Rate ₹'],['amt','Amount ₹']],sort.p)+'<tbody>'+P.map(p=>{const i=D._P.indexOf(p),a=amt(p);return`<tr><td class="l">${esc(p.name)}</td><td class="l">${esc(cn(p.cat))}</td><td class="l">${esc(p.uom)}</td><td>${N.format(p.m)}</td><td>${N.format(p.e)}</td><td><b>${N.format(p.tot)}</b><span class="bar" style="width:${Math.round(p.tot/mx*60)}px"></span></td><td><b>${cvTxt(p)}</b></td><td>${p.n}</td><td><input class="r" type="number" min="0" step="any" data-i="${i}" value="${rates[key(p)]||''}"></td><td id="a${i}">${a==null?'—':I.format(a)}</td></tr>`}).join('')+'</tbody><tfoot><tr><td class="l" colspan="6">Totals (amount: rows with a rate)</td><td>'+tsf(P)+'</td><td colspan="2"></td><td id="at">'+I.format(P.reduce((s,p)=>s+(amt(p)||0),0))+'</td></tr></tfoot>'}
-function cat(){const m={};D._P.forEach(p=>{const c=m[p.cat]=m[p.cat]||{cat:p.cat,sku:0,m:0,e:0,amt:0};c.sku++;c.m+=p.m;c.e+=p.e;c.amt+=amt(p)||0});
- const A=Object.values(m).sort((a,b)=>(b.m+b.e)-(a.m+a.e));const mx=Math.max(1,...A.map(a=>a.m+a.e));
- $('#ct').innerHTML='<thead><tr><th class="l">Category (type to rename)</th><th>SKUs sold</th><th>Morning</th><th>Evening</th><th>Total qty* (pcs)</th><th>Kg / Ltr / Crt</th><th>Amount ₹</th></tr></thead><tbody>'+A.map(a=>`<tr><td class="l"><input data-c="${esc(a.cat)}" value="${esc(cn(a.cat))}" style="width:210px"> <span class="note">${esc(a.cat)}</span></td><td>${a.sku}</td><td>${N.format(a.m)}</td><td>${N.format(a.e)}</td><td><b>${N.format(a.m+a.e)}</b><span class="bar" style="width:${Math.round((a.m+a.e)/mx*60)}px"></span></td><td><b>${tsf(D._P.filter(p=>p.cat===a.cat))}</b></td><td>${a.amt?I.format(a.amt):'—'}</td></tr>`).join('')+'</tbody><tfoot><tr><td class="l" colspan="7" style="font-weight:400;color:var(--mut)">*Category quantity adds different pack units, so treat it as indicative.</td></tr></tfoot>'}
-function cus(){const q=$('#uq').value.toLowerCase(),[k,d]=sort.u;const C=D.customers.filter(c=>c.name.toLowerCase().includes(q)).sort((a,b)=>(typeof a[k]==='string'?a[k].localeCompare(b[k]):a[k]-b[k])*d);
- D._shownC=C;const tv=D.customers.reduce((a,c)=>a+c.val,0)||1,mx=Math.max(1,...C.map(c=>c.val));
- $('#ut').innerHTML=hd('u',[['name','Customer',1],['non','Non-taxable ₹'],['tax','Taxable ₹'],['val','Total value ₹']],sort.u)+'<tbody>'+C.map(c=>`<tr><td class="l">${esc(c.name)}</td><td>${I.format(c.non)}</td><td>${I.format(c.tax)}</td><td><b>${I.format(c.val)}</b> <span class="note">${(c.val/tv*100).toFixed(1)}%</span><span class="bar" style="width:${Math.round(c.val/mx*60)}px"></span></td></tr>`).join('')+'</tbody>'}
-function save(){try{localStorage.setItem('rates',JSON.stringify(rates))}catch(e){}}
-function pasteRates(){$('#pr').value.split('\n').forEach(l=>{const m=l.match(/^(.*?)[,\t]\s*([\d.]+)\s*$/);if(!m)return;const nm=m[1].trim().toLowerCase();D._P.forEach(p=>{if(p.name.toLowerCase()===nm)rates[key(p)]=+m[2]})});save();prod();cat()}
-document.addEventListener('input',e=>{if(e.target.dataset.i!==undefined){const p=D._P[e.target.dataset.i];rates[key(p)]=+e.target.value;save();const a=amt(p);$('#a'+e.target.dataset.i).textContent=a==null?'—':I.format(a);
- const cf=$('#cf').value,q=$('#q').value.toLowerCase();$('#at').textContent=I.format(D._P.filter(x=>(!cf||x.cat===cf)&&x.name.toLowerCase().includes(q)).reduce((s,x)=>s+(amt(x)||0),0));cat()}
- else if(e.target.id==='q')prod();else if(e.target.id==='uq')cus()});
-$('#cf').onchange=prod;
-document.addEventListener('change',e=>{const c=e.target.dataset&&e.target.dataset.c;if(c===undefined)return;const v=e.target.value.trim();if(v)names[c]=v;else delete names[c];try{localStorage.setItem('catnames',JSON.stringify(names))}catch(x){}e.target.value=cn(c);fillCf();prod()});
-document.addEventListener('click',e=>{const th=e.target.closest('th[data-k]');if(th){const id=th.dataset.id,k=th.dataset.k;if(k==='rate')return;sort[id]=[k,sort[id][0]===k?-sort[id][1]:(['name','cat','uom'].includes(k)?1:-1)];id==='p'?prod():cus()}
- const b=e.target.closest('.tabs button');if(b){curTab=b.dataset.t;document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('a',x===b));['p','c','u'].forEach(i=>$('#'+i).classList.toggle('hide',i!==b.dataset.t))}});
-function load(file){const r=new FileReader();r.onload=()=>{try{D=parse(new TextDecoder('windows-1252').decode(r.result));render()}catch(err){alert&&0;$('#sub').textContent='Could not read file: '+err.message}};r.readAsArrayBuffer(file)}
-$('#f').onchange=e=>e.target.files[0]&&load(e.target.files[0]);
-const dz=$('#drop');['dragover','dragenter'].forEach(v=>dz.addEventListener(v,e=>{e.preventDefault();dz.classList.add('on')}));['dragleave','drop'].forEach(v=>dz.addEventListener(v,e=>{e.preventDefault();dz.classList.remove('on')}));
-dz.addEventListener('drop',e=>e.dataTransfer.files[0]&&load(e.dataTransfer.files[0]));
-render();
+let N=[[],[],[],[],[]],R=[],charts=[];
+const $=i=>document.getElementById(i),names=['City','Platform','Category','SKU','Party'],pages=['Overview','SKU','Party','City','Platform','Category','Returns','My Chart'];
+const mn='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '),esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const iso=d=>String(d).replace(/(....)(..)(..)/,'$1-$2-$3'),num8=s=>+s.replace(/-/g,'');
+const money=v=>{const a=Math.abs(v);return'₹'+(a>=1e7?(v/1e7).toFixed(2)+' Cr':a>=1e5?(v/1e5).toFixed(2)+' L':Math.round(v).toLocaleString('en-IN'))};
+const pct=(c,p)=>p>0?((c/p-1)*100).toFixed(1)+'%':c>0?'New':'–';
+const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(_){}};
+const db=f=>new Promise((ok,no)=>{const q=indexedDB.open('mtsales',1);q.onupgradeneeded=()=>q.result.createObjectStore('s');q.onerror=no;q.onsuccess=()=>{const t=q.result.transaction('s','readwrite'),r=f(t.objectStore('s'));t.oncomplete=()=>ok(r.result);t.onerror=no}});
+const clean=v=>String(v??'').trim().replace(/\s+/g,' ');
+function toDate(v){if(typeof v=='number'&&v>30000){const d=new Date(Math.round((v-25569)*864e5));return d.getUTCFullYear()*10000+(d.getUTCMonth()+1)*100+d.getUTCDate()}const m=clean(v).match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})$/);if(m)return m[3]*10000+m[2]*100+ +m[1];const n=clean(v).match(/^(\d{4})-(\d\d)-(\d\d)/);return n?+(n[1]+n[2]+n[3]):0}
+const need=['Inv.Date','City','Platform','Item Category','Item Description','Final Unit','Shipping Name','Total Invoice Value','Final QTY'];
+async function xlsb(buf){const u=new Uint8Array(buf),v=new DataView(buf),td=new TextDecoder(),w16=new TextDecoder('utf-16le');
+let e=u.length-22;while(e>0&&v.getUint32(e,true)!=0x06054b50)e--;let p=v.getUint32(e+16,true);const files={};
+for(let i=v.getUint16(e+10,true);i>0;i--){const n=v.getUint16(p+28,true);files[td.decode(u.subarray(p+46,p+46+n))]=[v.getUint16(p+10,true),v.getUint32(p+20,true),v.getUint32(p+42,true)];p+=46+n+v.getUint16(p+30,true)+v.getUint16(p+32,true)}
+const get=async n=>{if(!files[n])return new Uint8Array(0);const[m,len,o]=files[n],s=o+30+v.getUint16(o+26,true)+v.getUint16(o+28,true),d=u.subarray(s,s+len);return m?new Uint8Array(await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()):d};
+function each(d,f){const x=new DataView(d.buffer,d.byteOffset,d.byteLength);let i=0;while(i<d.length){let t=d[i++];if(t&128)t=(t&127)|(d[i++]<<7);let n=0,c,k=0;do{c=d[i++];n|=(c&127)<<(7*k++)}while(c&128&&k<4);f(t,i,n,x);i+=n}}
+const str=(d,x,o)=>{const n=x.getUint32(o,true);return[w16.decode(d.subarray(o+4,o+4+n*2)),o+4+n*2]};
+const wb=await get('xl/workbook.bin'),sheets=[];each(wb,(t,i,n,x)=>{if(t==156){const[id,o]=str(wb,x,i+8);sheets.push([id,str(wb,x,o)[0]])}});
+const rels={};for(const m of td.decode(await get('xl/_rels/workbook.bin.rels')).matchAll(/<Relationship [^>]*>/g))rels[m[0].match(/Id="([^"]+)"/)[1]]=m[0].match(/Target="([^"]+)"/)[1].replace(/^\/?(xl\/)?/,'xl/');
+const sd=await get('xl/sharedStrings.bin'),ss=[];each(sd,(t,i,n,x)=>{if(t==19)ss.push(str(sd,x,i+1)[0])});
+sheets.sort((a,b)=>(b[1]=='Raw Data')-(a[1]=='Raw Data'));
+for(const[id]of sheets){const d=await get(rels[id]),rows=[];let row;each(d,(t,i,n,x)=>{if(t==0){row=rows[x.getUint32(i,true)]=[];return}if(!row||t<2||t>9)return;const c=x.getUint32(i,true),o=i+8;
+if(t==2){const r=x.getInt32(o,true);let q;if(r&2)q=r>>2;else{const f=new DataView(new ArrayBuffer(8));f.setInt32(4,r&~3,true);q=f.getFloat64(0,true)}row[c]=r&1?q/100:q}else if(t==5||t==9)row[c]=x.getFloat64(o,true);else if(t==7)row[c]=ss[x.getUint32(o,true)];else if(t==6||t==8)row[c]=str(d,x,o)[0]});
+const out=pick(rows);if(out)return out}throw new Error('No sheet has all the required column headings')}
+function pick(rows){const head=Array.from(rows[0]||[],clean),ix=need.map(c=>head.indexOf(c));if(ix.every(i=>i>=0))return rows.slice(1).filter(Boolean).map(r=>ix.map(i=>r[i]))}
+function read(buf){for(const n of XLSX.read(buf,{bookSheets:true}).SheetNames){const out=pick(XLSX.utils.sheet_to_json(XLSX.read(buf,{sheets:n}).Sheets[n],{header:1,raw:true}));if(out)return out}throw new Error('No sheet has these column headings in row 1: '+need.join(', '))}
+function merge(rows){const maps=N.map(l=>new Map(l.map((x,i)=>[x,i]))),agg=new Map();let skip=0;
+for(const r of rows){const d=toDate(r[0]),v=Number(r[7]);if(!d||r[7]===''||r[7]==null||isNaN(v)){skip++;continue}
+const k=[clean(r[1]),clean(r[2]),clean(r[3]),clean(r[4])+' ('+clean(r[5])+')',clean(r[6])].map((x,j)=>{if(!maps[j].has(x)){maps[j].set(x,N[j].length);N[j].push(x)}return maps[j].get(x)});
+const key=[d,...k].join(),o=agg.get(key)||[d,...k,0,0,0];o[6]+=v;o[7]+=Number(r[8])||0;o[8]+=Math.min(0,v);agg.set(key,o)}
+if(!agg.size)throw new Error('No valid sales rows found');const ds=new Set([...agg.values()].map(o=>o[0]));R=R.filter(r=>!ds.has(r[0])).concat([...agg.values()]);return[ds.size,skip]}
+
+const opt=a=>a.map(x=>`<option>${x}</option>`).join('');
+function filters(){$('f').innerHTML='<label>From<input type="date" id="from"></label><label>To<input type="date" id="to"></label>'+names.map((n,j)=>`<label>${n}<select id="s${j}"><option value="-1">All</option>${N[j].map((x,i)=>[x,i]).sort((a,b)=>a[0].localeCompare(b[0])).map(([x,i])=>`<option value="${i}">${esc(x)}</option>`).join('')}</select></label>`).join('');
+if(R.length){const e=R.reduce((m,r)=>Math.max(m,r[0]),0);$('to').value=iso(e);$('from').value=iso((e/10000|0)*10000+101)}$('f').onchange=draw}
+function data(){const a=num8($('from').value||'0'),b=num8($('to').value||'9999-12-31'),s=names.map((_,j)=>+$('s'+j).value);const rows=R.filter(r=>s.every((v,j)=>v<0||r[j+1]===v));
+const min=R.reduce((m,r)=>Math.min(m,r[0]),99999999);return{rows,cur:rows.filter(r=>r[0]>=a&&r[0]<=b),prev:rows.filter(r=>r[0]>=a-10000&&r[0]<=b-10000),full:a-10000>=min}}
+function group(d,j){const g={};for(const[list,k]of[[d.cur,'c'],[d.prev,'p']])for(const r of list){const o=g[r[j+1]]=g[r[j+1]]||{n:N[j][r[j+1]],c:0,p:0,q:0,ret:0};o[k]+=r[6];if(k=='c'){o.q+=r[7];o.ret-=r[8]}}return Object.values(g)}
+function chart(title,type,labels,sets){const id='c'+charts.length;$('page').insertAdjacentHTML('beforeend',`<div class="c"><h2>${title}</h2><div class="ch"><canvas id="${id}"></canvas></div></div>`);charts.push({id,type,labels,sets})}
+function paint(){const css=getComputedStyle(document.documentElement);Chart.defaults.color=css.getPropertyValue('--m');Chart.defaults.borderColor=css.getPropertyValue('--l');const col=['#2b8bd6','#e08a1e','#2aa876','#c8506a','#8b6fd0','#8a96a3','#c9b037','#3bb3c3'];
+for(const c of charts){const pie=c.type=='pie';c.obj=new Chart($(c.id),{type:c.type=='hbar'?'bar':c.type,data:{labels:c.labels,datasets:c.sets.map((s,i)=>({label:s[0],data:s[1],backgroundColor:pie?col:col[i%8],borderColor:pie?'#fff':col[i%8]}))},options:{maintainAspectRatio:false,indexAxis:c.type=='hbar'?'y':'x'}})}}
+function table(title,head,rows){const box=document.createElement('div');box.className='c';$('page').append(box);let k=1,dir=-1,q='';
+box.innerHTML=`<h2>${title}</h2><input placeholder="Search"> <button>Download CSV</button><div class="s"></div>`;
+const show=()=>{const l=rows.filter(r=>String(r[0]).toLowerCase().includes(q)).sort((a,b)=>dir*(typeof a[k]=='string'?a[k].localeCompare(b[k]):a[k]-b[k]));box.lastChild.innerHTML=`<table><tr>${head.map((h,i)=>`<th data-i="${i}">${h}</th>`).join('')}</tr>${l.map(r=>`<tr>${r.map((v,i)=>`<td>${typeof v=='number'?(head[i]=='Qty'?Math.round(v).toLocaleString('en-IN'):money(v)):esc(v)}</td>`).join('')}</tr>`).join('')}</table>`;box.querySelectorAll('th').forEach(t=>t.onclick=()=>{const i=+t.dataset.i;dir=i==k?-dir:-1;k=i;show()})};
+box.querySelector('input').oninput=e=>{q=e.target.value.toLowerCase();show()};
+box.querySelector('button').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+[head,...rows].map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n')],{type:'text/csv'}));a.download=title+'.csv';a.click()};show()}
+const topN=(g,key,n=10)=>[...g].sort((a,b)=>b[key]-a[key]).slice(0,n);
+const bar=(t,g,key,label)=>{const l=topN(g,key);chart(t,'hbar',l.map(o=>o.n),[[label,l.map(o=>o[key])]])};
+function compare(d,j){const g=group(d,j);bar('Top 10 '+names[j]+' by sales',g,'c','Net sales');
+table(names[j]+' comparison',[names[j],'Net sales','Last year','Growth %','Returns','Qty'],g.map(o=>[o.n,o.c,d.full?o.p:'–',d.full?pct(o.c,o.p):'–',o.ret,o.q]))}
+function draw(){charts.forEach(c=>c.obj&&c.obj.destroy());charts=[];const P=decodeURIComponent(location.hash.slice(1))||'Overview';
+$('nav').innerHTML=pages.map(p=>`<a href="#${encodeURIComponent(p)}" class="${p==P?'on':''}">${p}</a>`).join('')+'<button id="th">Light / Dark</button> <button id="rs">Clear data</button>';
+$('th').onclick=()=>{const t=document.documentElement.dataset.theme=='dark'?'light':'dark';document.documentElement.dataset.theme=t;store('theme',t);draw()};
+$('rs').onclick=async()=>{if(confirm('Delete the saved sales data from this browser?')){await db(s=>s.delete('d'));location.reload()}};
+$('page').innerHTML='';if(!R.length){$('page').innerHTML='<div class="c">Attach your sales file to start. It is read inside your browser and is not uploaded anywhere.</div>';return}
+const d=data(),sum=(l,i)=>l.reduce((t,r)=>t+r[i],0),j=['City','Platform','Category','SKU','Party'].indexOf(P);
+if(P=='Overview'){const C=sum(d.cur,6),L=sum(d.prev,6),ret=-sum(d.cur,8),best=j=>topN(group(d,j),'c',1)[0]?.n||'–';
+$('page').innerHTML='<div class="g">'+[['Net sales',money(C)],['Last year',d.full?money(L):'–'],['Growth',d.full?pct(C,L):'–'],['Returns',money(ret)],['Top party',esc(best(4))],['Top SKU',esc(best(3))],['Top city',esc(best(0))]].map(x=>`<div class="c"><small>${x[0]}</small><b class="k">${x[1]}</b></div>`).join('')+'</div>';
+const y={};for(const r of d.rows){const k=r[0]/10000|0;(y[k]=y[k]||Array(12).fill(0))[(r[0]/100|0)%100-1]+=r[6]}chart('Monthly sales by year (all dates)','line',mn,Object.entries(y));
+const day={};for(const r of d.cur)day[r[0]]=(day[r[0]]||0)+r[6];const ds=Object.keys(day).sort();chart('Day-wise sales','bar',ds.map(iso),[['Net sales',ds.map(k=>day[k])]])}
+else if(P=='Returns'){for(const k of[4,3,0]){const g=group(d,k).filter(o=>o.ret>0);bar('Most returns: '+names[k],g,'ret','Returns');table('Returns by '+names[k],[names[k],'Returns','Net sales','Return % of gross'],g.map(o=>[o.n,o.ret,o.c,(o.ret/(o.c+o.ret)*100||0).toFixed(1)+'%']))}}
+else if(P=='My Chart'){$('page').innerHTML=`<div class="c g"><label>Show by<select id="by">${opt([...names,'Month','Year'])}</select></label><label>Value<select id="val">${opt(['Net sales','Returns','Quantity'])}</select></label><label>Graph<select id="ty">${opt(['bar','hbar','line','pie'])}</select></label><label>How many<select id="top">${opt([10,5,20,50])}</select></label></div>`;
+for(const i of['by','val','ty','top']){$(i).value=store(i)||$(i).value;$(i).onchange=()=>{store(i,$(i).value);draw()}}
+const by=$('by').value,vi={'Net sales':6,'Returns':8,'Quantity':7}[$('val').value],k=names.indexOf(by),m={};for(const r of d.cur){const key=k>=0?N[k][r[k+1]]:by=='Year'?r[0]/10000|0:iso(r[0]).slice(0,7);m[key]=(m[key]||0)+(vi==8?-r[8]:r[vi])}
+let l=Object.entries(m);l=k>=0?l.sort((a,b)=>b[1]-a[1]).slice(0,+$('top').value):l.sort();chart($('val').value+' by '+by,$('ty').value,l.map(x=>x[0]),[[$('val').value,l.map(x=>x[1])]])}
+else{compare(d,j);if(P=='Party'&&d.full)table('Parties who stopped buying',['Party','Last year sales'],group(d,4).filter(o=>o.c<=0&&o.p>0).map(o=>[o.n,o.p]))}
+paint()}
+$('up').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('msg').textContent='Reading… please wait.';try{const[n,skip]=merge(/\.xlsb$/i.test(f.name)?await xlsb(await f.arrayBuffer()):read(await f.arrayBuffer()));filters();draw();$('msg').textContent=`Updated ${n} dates. Skipped rows: ${skip}.`;try{await db(s=>s.put({N,R},'d'))}catch(_){$('msg').textContent+=' Could not save in this browser.'}}catch(x){$('msg').textContent='File not loaded: '+x.message}e.target.value=''};
+document.documentElement.dataset.theme=store('theme')||'light';onhashchange=draw;
+(async()=>{try{const x=await db(s=>s.get('d'));if(x){N=x.N;R=x.R}}catch(_){}filters();draw()})();
 </script></body></html>
